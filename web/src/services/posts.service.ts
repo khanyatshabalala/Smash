@@ -15,12 +15,33 @@ export interface PostResponse {
   caption: string;
   privacy: string;
   is_pinned: boolean;
+  live_title: string;
+  live_description: string;
+  allow_live_comments: boolean;
+  shared_comment: CommentResponse | null;
   created_at: string;
   updated_at: string;
   comments_count: number;
   likes_count: number;
   shares_count: number;
   user_has_liked: boolean;
+}
+
+export interface EmbeddedPostData {
+  id: number;
+  user: {
+    id: number;
+    username: string;
+    first_name: string;
+    last_name: string;
+    profile_image: string | null;
+  };
+  type: string;
+  content: string;
+  media: string | null;
+  caption: string;
+  created_at: string;
+  privacy: string;
 }
 
 export interface CommentResponse {
@@ -40,6 +61,7 @@ export interface CommentResponse {
   created_at: string;
   replies: CommentResponse[];
   likes_count: number;
+  original_post: EmbeddedPostData | null;
 }
 
 export interface PaginatedResponse<T> {

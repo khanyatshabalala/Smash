@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Shield } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
@@ -6,19 +6,68 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
+import * as settingsService from '@/services/settings.service';
 
 export function PrivacySettings() {
   const [settings, setSettings] = useState({
-    profileVisibility: 'public',
+    profileVisibility: 'public' as string,
     showLocation: true,
     showOnlineStatus: true,
     allowTagging: true,
   });
+  const [loading, setLoading] = useState(true);
 
-  const handleChange = (key: string, value: unknown) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
-    toast.success('Setting updated');
+  useEffect(() => {
+    settingsService.getSettings()
+      .then((data) => {
+        setSettings({
+          profileVisibility: data.profile_visibility,
+          showLocation: data.show_location,
+          showOnlineStatus: data.show_online_status,
+          allowTagging: data.allow_tagging,
+        });
+      })
+      .catch(() => {
+        toast.error('Failed to load privacy settings');
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleChange = async (key: string, value: unknown) => {
+    const prev = { ...settings };
+    setSettings((s) => ({ ...s, [key]: value }));
+
+    const fieldMap: Record<string, string> = {
+      profileVisibility: 'profile_visibility',
+      showLocation: 'show_location',
+      showOnlineStatus: 'show_online_status',
+      allowTagging: 'allow_tagging',
+    };
+
+    try {
+      await settingsService.updateSettings({ [fieldMap[key]]: value });
+      toast.success('Setting updated');
+    } catch {
+      setSettings(prev);
+      toast.error('Failed to update setting');
+    }
   };
+
+  if (loading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Shield className="h-5 w-5" />
+            Privacy & Visibility
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">Loading...</p>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>

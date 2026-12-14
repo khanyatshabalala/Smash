@@ -1,26 +1,59 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { CheckCheck } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { NotificationItem } from './NotificationItem';
 import { toast } from 'sonner';
-import { mockNotifications } from '@/lib/mockData';
+import * as notificationsService from '@/services/notifications.service';
+import type { Notification } from '@/types';
 
 export function NotificationsPage() {
-  const [notifications, setNotifications] = useState(mockNotifications);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const markAsRead = (id: string) => {
+  useEffect(() => {
+    notificationsService.getNotifications()
+      .then((res) => {
+        const mapped: Notification[] = res.results.map((n) => ({
+          id: n.id,
+          type: n.type as Notification['type'],
+          actor: {
+            id: n.actor.id,
+            username: n.actor.username || '',
+            first_name: n.actor.first_name,
+            last_name: n.actor.last_name,
+            profile_image: n.actor.profile_image || null,
+          },
+          created_at: n.created_at,
+          is_read: n.is_read,
+          post_id: n.post_id || null,
+          comment_id: n.comment_id || null,
+          message: n.message,
+        }));
+        setNotifications(mapped);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
+
+  const markAsRead = (id: number) => {
+    notificationsService.markAsRead(id).catch(console.error);
     setNotifications((prev) =>
-      prev.map((notif) => (notif.id === id ? { ...notif, read: true } : notif))
+      prev.map((notif) => (notif.id === id ? { ...notif, is_read: true } : notif))
     );
   };
 
   const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((notif) => ({ ...notif, read: true })));
+    notificationsService.markAllAsRead().catch(console.error);
+    setNotifications((prev) => prev.map((notif) => ({ ...notif, is_read: true })));
     toast.success('All notifications marked as read');
   };
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  if (loading) {
+    return <div className="p-8 text-center text-muted-foreground">Loading...</div>;
+  }
 
   return (
     <div className="min-h-screen">

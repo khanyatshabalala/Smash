@@ -145,6 +145,7 @@ class SuggestionsView(generics.ListAPIView):
     """GET users who are not friends and not requested."""
     serializer_class = FriendUserSerializer
     permission_classes = [permissions.IsAuthenticated]
+    pagination_class = None  # Return plain array
 
     def get_queryset(self):
         user = self.request.user
@@ -165,4 +166,4 @@ class SuggestionsView(generics.ListAPIView):
 
         exclude_ids = friend_ids | set(pending_sent) | set(pending_received) | {user.id}
 
-        return User.objects.exclude(id__in=exclude_ids)[:20]
+        return User.objects.exclude(id__in=exclude_ids).filter(is_active=True)[:20]

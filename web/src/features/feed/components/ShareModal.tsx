@@ -3,24 +3,49 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
+import { EmojiPicker } from '@/components/common/EmojiPicker';
 import { toast } from 'sonner';
-import type { Post, Comment } from '@/types';
 import { useState } from 'react';
 
 interface ShareModalProps {
   isOpen: boolean;
   onClose: () => void;
   post?: Post;
+  postId?: number;
+  commentId?: number;
   comment?: Comment;
+  onShared?: () => void;
 }
 
-export function ShareModal({ isOpen, onClose, comment }: ShareModalProps) {
+export function ShareModal({ isOpen, onClose, postId, commentId, onShared }: ShareModalProps) {
   const [caption, setCaption] = useState('');
+  const [sharing, setSharing] = useState(false);
 
-  const handleShareToSmash = () => {
-    toast.success('Shared to your feed!');
-    setCaption('');
-    onClose();
+  const handleShareToSmash = async () => {
+    setSharing(true);
+    try {
+      const { apiClient } = await import('@/services/api');
+
+      if (commentId) {
+        // Share comment as a new post
+        await apiClient(`/posts/comments/${commentId}/share/`, {
+          method: 'POST',
+          body: JSON.stringify({ caption, privacy: 'friends' }),
+        });
+      } else if (postId) {
+        // Re-share a post
+        await apiClient(`/posts/${postId}/share/`, { method: 'POST' });
+      }
+
+      toast.success('Shared to your feed!');
+      setCaption('');
+      onShared?.();
+      onClose();
+    } catch {
+      toast.error('Failed to share');
+    } finally {
+      setSharing(false);
+    }
   };
 
   const handleShareToExternal = (platform: string) => {
@@ -33,10 +58,10 @@ export function ShareModal({ isOpen, onClose, comment }: ShareModalProps) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Share2 className="h-5 w-5" />
-            Share {comment ? 'Comment' : 'Post'}
+            Share {commentId ? 'Comment' : 'Post'}
           </DialogTitle>
           <DialogDescription>
-            Share this {comment ? 'comment' : 'post'} to your Smash feed or other social platforms
+            Share this {commentId ? 'comment' : 'post'} to your Smash feed or other social platforms
           </DialogDescription>
         </DialogHeader>
 
@@ -44,14 +69,17 @@ export function ShareModal({ isOpen, onClose, comment }: ShareModalProps) {
           {/* Share to Smash */}
           <div className="space-y-3">
             <h4 className="font-medium">Share to Smash</h4>
-            <Textarea
-              placeholder="Add a caption (optional)"
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              className="min-h-[100px] resize-none"
-            />
-            <Button onClick={handleShareToSmash} className="w-full">
-              Share to Feed
+            <div className="space-y-2">
+              <Textarea
+                placeholder="Add a caption (optional)"
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                className="min-h-[100px] resize-none"
+              />
+              <EmojiPicker onEmojiSelect={(emoji) => setCaption(prev => prev + emoji)} />
+            </div>
+            <Button onClick={handleShareToSmash} className="w-full" disabled={sharing}>
+              {sharing ? 'Sharing...' : 'Share to Feed'}
             </Button>
           </div>
 

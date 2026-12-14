@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Bell } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
+import * as settingsService from '@/services/settings.service';
 
 export function NotificationSettings() {
   const [settings, setSettings] = useState({
@@ -15,11 +16,63 @@ export function NotificationSettings() {
     messageNotifications: true,
     emailNotifications: false,
   });
+  const [loading, setLoading] = useState(true);
 
-  const handleChange = (key: string, value: boolean) => {
-    setSettings((prev) => ({ ...prev, [key]: value }));
-    toast.success('Setting updated');
+  useEffect(() => {
+    settingsService.getSettings()
+      .then((data) => {
+        setSettings({
+          likeNotifications: data.like_notifications,
+          commentNotifications: data.comment_notifications,
+          friendRequestNotifications: data.friend_request_notifications,
+          matchNotifications: data.match_notifications,
+          messageNotifications: data.message_notifications,
+          emailNotifications: data.email_notifications,
+        });
+      })
+      .catch(() => {
+        toast.error('Failed to load notification settings');
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleChange = async (key: string, value: boolean) => {
+    const prev = { ...settings };
+    setSettings((s) => ({ ...s, [key]: value }));
+
+    const fieldMap: Record<string, string> = {
+      likeNotifications: 'like_notifications',
+      commentNotifications: 'comment_notifications',
+      friendRequestNotifications: 'friend_request_notifications',
+      matchNotifications: 'match_notifications',
+      messageNotifications: 'message_notifications',
+      emailNotifications: 'email_notifications',
+    };
+
+    try {
+      await settingsService.updateSettings({ [fieldMap[key]]: value });
+      toast.success('Setting updated');
+    } catch {
+      setSettings(prev);
+      toast.error('Failed to update setting');
+    }
   };
+
+  if (loading) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Bell className="h-5 w-5" />
+            Notifications
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">Loading...</p>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>

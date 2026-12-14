@@ -5,24 +5,34 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { formatTimestamp } from '@/lib/utils';
 import { toast } from 'sonner';
-import type { Post } from '@/types';
+import * as postsService from '@/services/posts.service';
+import type { PostResponse } from '@/services/posts.service';
 
 interface PostHeaderProps {
-  post: Post;
+  post: PostResponse;
   isOwner: boolean;
+  onPostUpdated?: () => void;
 }
 
-export function PostHeader({ post, isOwner }: PostHeaderProps) {
-  const handlePin = () => {
-    toast.success(post.isPinned ? 'Post unpinned' : 'Post pinned to profile');
+export function PostHeader({ post, isOwner, onPostUpdated }: PostHeaderProps) {
+  const handlePin = async () => {
+    try {
+      await postsService.updatePost(post.id, { is_pinned: !post.is_pinned });
+      toast.success(post.is_pinned ? 'Post unpinned' : 'Post pinned to profile');
+      onPostUpdated?.();
+    } catch {
+      toast.error('Failed to update post');
+    }
   };
 
-  const handleEdit = () => {
-    toast.info('Edit functionality coming soon');
-  };
-
-  const handleDelete = () => {
-    toast.success('Post deleted');
+  const handleDelete = async () => {
+    try {
+      await postsService.deletePost(post.id);
+      toast.success('Post deleted');
+      onPostUpdated?.();
+    } catch {
+      toast.error('Failed to delete post');
+    }
   };
 
   return (
@@ -32,13 +42,13 @@ export function PostHeader({ post, isOwner }: PostHeaderProps) {
         
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h4 className="font-medium truncate">{post.user.name} {post.user.surname}</h4>
-            {post.isPinned && (
+            <h4 className="font-medium truncate">{post.user.first_name} {post.user.last_name}</h4>
+            {post.is_pinned && (
               <Pin className="h-3 w-3 text-primary flex-shrink-0" />
             )}
           </div>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span>{formatTimestamp(post.timestamp)}</span>
+            <span>{formatTimestamp(post.created_at)}</span>
             <span>•</span>
             <Badge variant="secondary" className="text-xs">
               {post.privacy}
@@ -57,11 +67,7 @@ export function PostHeader({ post, isOwner }: PostHeaderProps) {
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={handlePin}>
               <Pin className="h-4 w-4 mr-2" />
-              {post.isPinned ? 'Unpin' : 'Pin to profile'}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleEdit}>
-              <Edit className="h-4 w-4 mr-2" />
-              Edit
+              {post.is_pinned ? 'Unpin' : 'Pin to profile'}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={handleDelete} className="text-destructive">
               <Trash className="h-4 w-4 mr-2" />

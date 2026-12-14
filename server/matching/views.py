@@ -32,7 +32,7 @@ class DiscoverView(generics.ListAPIView):
             friend_ids.add(f.user1_id if f.user2_id == user.id else f.user2_id)
 
         exclude_ids = set(actioned_ids) | friend_ids | {user.id}
-        qs = User.objects.exclude(id__in=exclude_ids)
+        qs = User.objects.exclude(id__in=exclude_ids).filter(is_active=True)
 
         # Filter: interests (comma-separated list)
         interests = self.request.query_params.get('interests')

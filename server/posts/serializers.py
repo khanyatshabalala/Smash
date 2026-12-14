@@ -21,21 +21,32 @@ class CommentReactionSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'user', 'created_at']
 
 
+class EmbeddedPostSerializer(serializers.ModelSerializer):
+    """Minimal post serializer for embedding as 'original post' in shared comment cards."""
+    user = PostUserSerializer(read_only=True)
+
+    class Meta:
+        model = Post
+        fields = ['id', 'user', 'type', 'content', 'media', 'caption', 'created_at', 'privacy']
+        read_only_fields = fields
+
+
 class CommentSerializer(serializers.ModelSerializer):
     user = PostUserSerializer(read_only=True)
     replies = serializers.SerializerMethodField()
     likes_count = serializers.SerializerMethodField()
     user_has_liked = serializers.SerializerMethodField()
     reactions = CommentReactionSerializer(many=True, read_only=True)
+    original_post = serializers.SerializerMethodField()
 
     class Meta:
         model = Comment
         fields = [
             'id', 'post', 'user', 'parent', 'type', 'content',
             'media', 'created_at', 'replies', 'likes_count',
-            'user_has_liked', 'reactions',
+            'user_has_liked', 'reactions', 'original_post',
         ]
-        read_only_fields = ['id', 'user', 'created_at']
+        read_only_fields = ['id', 'post', 'user', 'created_at']
 
     def get_replies(self, obj):
         if obj.parent is None:
@@ -52,6 +63,13 @@ class CommentSerializer(serializers.ModelSerializer):
             return obj.likes.filter(user=request.user).exists()
         return False
 
+    def get_original_post(self, obj):
+        """Include the parent post only when this comment is being embedded in a shared post."""
+        # Only include when context says to (avoids infinite nesting)
+        if self.context.get('include_original_post', False):
+            return EmbeddedPostSerializer(obj.post, context=self.context).data
+        return None
+
 
 class PostSerializer(serializers.ModelSerializer):
     user = PostUserSerializer(read_only=True)
@@ -59,13 +77,22 @@ class PostSerializer(serializers.ModelSerializer):
     likes_count = serializers.SerializerMethodField()
     shares_count = serializers.SerializerMethodField()
     user_has_liked = serializers.SerializerMethodField()
+    shared_comment = serializers.SerializerMethodField()
+
+    def get_shared_comment(self, obj):
+        if obj.shared_comment:
+            return CommentSerializer(
+                obj.shared_comment,
+                context={**self.context, 'include_original_post': True}
+            ).data
+        return None
 
     class Meta:
         model = Post
         fields = [
             'id', 'user', 'type', 'content', 'media', 'caption',
             'privacy', 'is_pinned', 'live_title', 'live_description',
-            'allow_live_comments', 'created_at', 'updated_at',
+            'allow_live_comments', 'shared_comment', 'created_at', 'updated_at',
             'comments_count', 'likes_count', 'shares_count', 'user_has_liked',
         ]
         read_only_fields = ['id', 'user', 'created_at', 'updated_at']

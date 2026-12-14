@@ -1,33 +1,103 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ConversationList } from './ConversationList';
 import { ChatView } from './ChatView';
-import { mockConversations, mockMessages, currentUser } from '@/lib/mockData';
+import { useAuth } from '@/features/auth/context/AuthContext';
+import * as messagingService from '@/services/messaging.service';
 import type { Conversation, Message } from '@/types';
 
 export function InboxPage() {
-  const [conversations] = useState(mockConversations);
+  const { user } = useAuth();
+  const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
-  const [messages, setMessages] = useState(mockMessages);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+
+  useEffect(() => {
+    messagingService.getConversations()
+      .then((data) => {
+        const mapped: Conversation[] = data.map((c) => ({
+          id: c.id,
+          participants: c.participants.map((p) => ({
+            id: p.id,
+            username: p.username || '',
+            first_name: p.first_name,
+            last_name: p.last_name,
+            profile_image: p.profile_image || null,
+          })),
+          last_message: c.last_message
+            ? {
+                id: c.last_message.id,
+                conversation: c.id,
+                sender: c.last_message.sender,
+                type: c.last_message.type as Message['type'],
+                content: c.last_message.content,
+                media: c.last_message.media || null,
+                is_read: c.last_message.is_read ?? true,
+                created_at: c.last_message.created_at,
+                reactions: c.last_message.reactions || [],
+              }
+            : null,
+          created_at: c.created_at,
+          updated_at: c.updated_at || c.created_at,
+          unreadCount: 0,
+        }));
+        setConversations(mapped);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    if (!selectedConversation) {
+      setMessages([]);
+      return;
+    }
+
+    setMessagesLoading(true);
+    messagingService.getMessages(Number(selectedConversation.id))
+      .then((data) => {
+        const mapped: Message[] = data.map((m) => ({
+          id: m.id,
+          conversation: m.conversation,
+          sender: m.sender,
+          type: m.type as Message['type'],
+          content: m.content,
+          media: m.media || null,
+          is_read: m.is_read ?? true,
+          created_at: m.created_at,
+          reactions: m.reactions || [],
+        }));
+        setMessages(mapped);
+      })
+      .catch(console.error)
+      .finally(() => setMessagesLoading(false));
+  }, [selectedConversation]);
 
   const handleSendMessage = (content: string) => {
-    if (!selectedConversation) return;
+    if (!selectedConversation || !user) return;
 
-    const newMessage: Message = {
-      id: `msg-${Date.now()}`,
-      conversationId: selectedConversation.id,
-      senderId: currentUser.id,
-      type: 'text',
-      content,
-      timestamp: new Date().toISOString(),
-      reactions: []
-    };
-
-    setMessages([...messages, newMessage]);
+    messagingService.sendMessage(Number(selectedConversation.id), content)
+      .then((msg) => {
+        const newMessage: Message = {
+          id: msg.id,
+          conversation: msg.conversation,
+          sender: msg.sender,
+          type: msg.type as Message['type'],
+          content: msg.content,
+          media: msg.media || null,
+          is_read: false,
+          created_at: msg.created_at,
+          reactions: [],
+        };
+        setMessages((prev) => [...prev, newMessage]);
+      })
+      .catch(console.error);
   };
 
-  const conversationMessages = selectedConversation
-    ? messages.filter((m) => m.conversationId === selectedConversation.id)
-    : [];
+  if (loading) {
+    return <div className="p-8 text-center text-muted-foreground">Loading...</div>;
+  }
 
   return (
     <div className="h-[calc(100vh-4rem)]">
@@ -62,12 +132,18 @@ export function InboxPage() {
             } flex-1 flex-col`}
           >
             {selectedConversation ? (
-              <ChatView
-                conversation={selectedConversation}
-                messages={conversationMessages}
-                onBack={() => setSelectedConversation(null)}
-                onSendMessage={handleSendMessage}
-              />
+              messagesLoading ? (
+                <div className="flex-1 flex items-center justify-center">
+                  <p className="text-muted-foreground">Loading messages...</p>
+                </div>
+              ) : (
+                <ChatView
+                  conversation={selectedConversation}
+                  messages={messages}
+                  onBack={() => setSelectedConversation(null)}
+                  onSendMessage={handleSendMessage}
+                />
+              )
             ) : (
               <div className="flex-1 flex items-center justify-center">
                 <div className="max-w-sm text-center space-y-4">

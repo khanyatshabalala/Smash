@@ -84,6 +84,14 @@ class MessageListCreateView(APIView):
                 status=status.HTTP_403_FORBIDDEN
             )
 
+        # Check if the other participant is still active
+        other_participant = conversation.participants.exclude(id=request.user.id).first()
+        if other_participant and not other_participant.is_active:
+            return Response(
+                {'detail': 'This account is no longer active.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
         msg_type = request.data.get('type', 'text')
         content = request.data.get('content', '')
         media = request.FILES.get('media')

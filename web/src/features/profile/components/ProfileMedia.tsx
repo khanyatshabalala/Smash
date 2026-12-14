@@ -31,7 +31,7 @@ export function ProfileMedia({ mediaPosts }: ProfileMediaProps) {
           className="aspect-square rounded-lg overflow-hidden bg-muted cursor-pointer hover:opacity-90 transition-opacity"
         >
           <ImageWithFallback
-            src={post.mediaUrl!}
+            src={post.media!}
             alt="Media post"
             className="w-full h-full object-cover"
           />

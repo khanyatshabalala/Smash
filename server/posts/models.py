@@ -26,6 +26,14 @@ class Post(models.Model):
     privacy = models.CharField(max_length=10, choices=Privacy.choices, default=Privacy.FRIENDS)
     is_pinned = models.BooleanField(default=False)
 
+    # Shared comment reference
+    shared_comment = models.ForeignKey(
+        'Comment',
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='shared_in_posts'
+    )
+
     # Live stream fields
     live_title = models.CharField(max_length=255, blank=True, default='')
     live_description = models.TextField(blank=True, default='')

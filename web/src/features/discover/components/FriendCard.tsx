@@ -3,10 +3,18 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { UserAvatar } from '@/components/common/UserAvatar';
-import type { User, FriendStatus } from '@/types';
+import type { FriendStatus } from '@/types';
+
+interface FriendUser {
+  id: string | number;
+  first_name: string;
+  last_name: string;
+  bio?: string;
+  profile_image?: string | null;
+}
 
 interface FriendCardProps {
-  user: User;
+  user: FriendUser;
   status: FriendStatus;
   onAction: (userId: string, action: 'request' | 'accept' | 'remove' | 'unsend') => void;
 }
@@ -20,7 +28,7 @@ export function FriendCard({ user, status, onAction }: FriendCardProps) {
           
           <div className="flex-1 min-w-0">
             <h4 className="truncate">
-              {user.name} {user.surname}
+              {user.first_name} {user.last_name}
             </h4>
             <p className="text-sm text-muted-foreground truncate">
               {user.bio || 'No bio'}
@@ -30,7 +38,7 @@ export function FriendCard({ user, status, onAction }: FriendCardProps) {
               {status === 'none' && (
                 <Button
                   size="sm"
-                  onClick={() => onAction(user.id, 'request')}
+                  onClick={() => onAction(String(user.id), 'request')}
                 >
                   <UserPlus className="h-4 w-4 mr-2" />
                   Add Friend
@@ -45,7 +53,7 @@ export function FriendCard({ user, status, onAction }: FriendCardProps) {
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => onAction(user.id, 'unsend')}
+                    onClick={() => onAction(String(user.id), 'unsend')}
                   >
                     Cancel Request
                   </Button>
@@ -55,14 +63,14 @@ export function FriendCard({ user, status, onAction }: FriendCardProps) {
                 <div className="flex gap-2">
                   <Button
                     size="sm"
-                    onClick={() => onAction(user.id, 'accept')}
+                    onClick={() => onAction(String(user.id), 'accept')}
                   >
                     Accept
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={() => onAction(user.id, 'remove')}
+                    onClick={() => onAction(String(user.id), 'remove')}
                   >
                     Decline
                   </Button>
@@ -77,7 +85,7 @@ export function FriendCard({ user, status, onAction }: FriendCardProps) {
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => onAction(user.id, 'remove')}
+                    onClick={() => onAction(String(user.id), 'remove')}
                   >
                     <UserMinus className="h-4 w-4" />
                   </Button>

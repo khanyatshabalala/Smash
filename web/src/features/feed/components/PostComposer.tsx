@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { Image, Smile, Radio } from 'lucide-react';
+import { Image, Radio } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent } from '@/components/ui/card';
@@ -8,14 +8,25 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { UserAvatar } from '@/components/common/UserAvatar';
+import { EmojiPicker } from '@/components/common/EmojiPicker';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import { toast } from 'sonner';
+import * as postsService from '@/services/posts.service';
 
-export function PostComposer() {
+interface PostComposerProps {
+  onPostCreated?: () => void;
+}
+
+export function PostComposer({ onPostCreated }: PostComposerProps) {
+  const { user } = useAuth();
   const [content, setContent] = useState('');
   const [mediaFiles, setMediaFiles] = useState<File[]>([]);
+  const [privacy, setPrivacy] = useState('friends');
+  const [isPosting, setIsPosting] = useState(false);
   const [showLiveDialog, setShowLiveDialog] = useState(false);
   const [liveSettings, setLiveSettings] = useState({
     title: '',
+    description: '',
     visibility: 'public',
     allowComments: true
   });
@@ -23,29 +34,69 @@ export function PostComposer() {
 
   const hasContent = content.trim().length > 0 || mediaFiles.length > 0;
 
-  const handlePost = () => {
+  const handlePost = async () => {
     if (!hasContent) {
       toast.error('Please write something or add media');
       return;
     }
 
-    toast.success('Post created successfully!');
-    setContent('');
-    setMediaFiles([]);
+    setIsPosting(true);
+    try {
+      if (mediaFiles.length > 0) {
+        // Upload with media
+        const file = mediaFiles[0];
+        const type = file.type.startsWith('video/') ? 'video-caption' : 'image-caption';
+        await postsService.createPostWithMedia({
+          content,
+          type,
+          caption: content,
+          privacy,
+          media: file,
+        });
+      } else {
+        // Text-only post
+        await postsService.createPost({
+          content,
+          type: 'text',
+          privacy,
+        });
+      }
+
+      toast.success('Post created!');
+      setContent('');
+      setMediaFiles([]);
+      onPostCreated?.();
+    } catch {
+      toast.error('Failed to create post');
+    } finally {
+      setIsPosting(false);
+    }
+  };
+
+  const handleGoLive = async () => {
+    if (!liveSettings.title.trim()) {
+      toast.error('Please enter a title for your live stream');
+      return;
+    }
+
+    try {
+      await postsService.createPost({
+        type: 'live',
+        content: liveSettings.description,
+        caption: liveSettings.title,
+        privacy: liveSettings.visibility,
+      });
+      toast.success('Live stream started!');
+      setShowLiveDialog(false);
+      onPostCreated?.();
+    } catch {
+      toast.error('Failed to start live stream');
+    }
   };
 
   const handleMediaSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     setMediaFiles(prev => [...prev, ...files]);
-  };
-
-  const handleGoLive = () => {
-    if (!liveSettings.title.trim()) {
-      toast.error('Please enter a title for your live stream');
-      return;
-    }
-    toast.success('Going live!');
-    setShowLiveDialog(false);
   };
 
   const removeMedia = (index: number) => {
@@ -56,10 +107,9 @@ export function PostComposer() {
     <Card>
       <CardContent className="p-4">
         <div className="flex gap-3">
-          <UserAvatar size="md" />
+          <UserAvatar user={user} size="md" />
           
           <div className="flex-1 space-y-3">
-            {/* Main content area */}
             <Textarea
               placeholder="What's on your mind?"
               value={content}
@@ -87,9 +137,7 @@ export function PostComposer() {
             {/* Actions */}
             <div className="flex items-center justify-between pt-2 border-t">
               <div className="flex gap-2">
-                <Button variant="ghost" size="icon" title="Add emoji">
-                  <Smile className="h-5 w-5" />
-                </Button>
+                <EmojiPicker onEmojiSelect={(emoji) => setContent(prev => prev + emoji)} />
                 
                 <Button 
                   variant="ghost" 
@@ -120,9 +168,20 @@ export function PostComposer() {
                           onChange={(e) => setLiveSettings({ ...liveSettings, title: e.target.value })}
                         />
                       </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="live-desc">Description</Label>
+                        <Textarea
+                          id="live-desc"
+                          placeholder="Describe your stream..."
+                          value={liveSettings.description}
+                          onChange={(e) => setLiveSettings({ ...liveSettings, description: e.target.value })}
+                          className="min-h-[80px] resize-none"
+                        />
+                      </div>
                       
                       <div className="space-y-2">
-                        <Label htmlFor="visibility">Visibility</Label>
+                        <Label>Visibility</Label>
                         <Select
                           value={liveSettings.visibility}
                           onValueChange={(v) => setLiveSettings({ ...liveSettings, visibility: v })}
@@ -168,9 +227,24 @@ export function PostComposer() {
                 />
               </div>
               
-              {hasContent && (
-                <Button onClick={handlePost}>Post</Button>
-              )}
+              <div className="flex items-center gap-2">
+                <Select value={privacy} onValueChange={setPrivacy}>
+                  <SelectTrigger className="w-28 h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="public">Public</SelectItem>
+                    <SelectItem value="friends">Friends</SelectItem>
+                    <SelectItem value="private">Only Me</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {hasContent && (
+                  <Button onClick={handlePost} disabled={isPosting}>
+                    {isPosting ? 'Posting...' : 'Post'}
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </div>

@@ -45,12 +45,12 @@ export async function apiClient<T = unknown>(
       if (!retryResponse.ok) {
         throw new ApiError(retryResponse.status, `API Error: ${retryResponse.status}`);
       }
+      if (retryResponse.status === 204) return undefined as T;
       return retryResponse.json();
     }
-    // Refresh failed — clear tokens and redirect
+    // Refresh failed — clear tokens (don't redirect — let ProtectedRoute handle it)
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
-    window.location.href = '/login';
     throw new ApiError(401, 'Session expired');
   }
 

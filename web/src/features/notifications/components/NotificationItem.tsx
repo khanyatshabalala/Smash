@@ -7,7 +7,7 @@ import type { Notification, NotificationType } from '@/types';
 
 interface NotificationItemProps {
   notification: Notification;
-  onMarkAsRead: (id: string) => void;
+  onMarkAsRead: (id: number) => void;
 }
 
 function getNotificationIcon(type: NotificationType) {
@@ -33,36 +33,36 @@ export function NotificationItem({ notification, onMarkAsRead }: NotificationIte
   return (
     <div
       className={`p-4 transition-colors ${
-        !notification.read ? 'bg-primary/5' : 'hover:bg-muted/50'
+        !notification.is_read ? 'bg-primary/5' : 'hover:bg-muted/50'
       }`}
-      onClick={() => !notification.read && onMarkAsRead(notification.id)}
+      onClick={() => !notification.is_read && onMarkAsRead(notification.id)}
     >
       <div className="flex gap-3">
-        <UserAvatar user={notification.fromUser} size="md" />
+        <UserAvatar user={notification.actor} size="md" />
 
         <div className="flex-1 min-w-0">
           <div className="flex items-start gap-2">
             <div className="flex-1">
               <p className="text-sm">
                 <span className="font-medium">
-                  {notification.fromUser.name} {notification.fromUser.surname}
+                  {notification.actor.first_name} {notification.actor.last_name}
                 </span>{' '}
                 <span className="text-muted-foreground">{notification.message}</span>
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                {formatTimestamp(notification.timestamp)}
+                {formatTimestamp(notification.created_at)}
               </p>
             </div>
 
             <div className="flex items-center gap-2">
               {getNotificationIcon(notification.type)}
-              {!notification.read && (
+              {!notification.is_read && (
                 <div className="h-2 w-2 bg-primary rounded-full" />
               )}
             </div>
           </div>
 
-          {notification.type === 'friend-request' && !notification.read && (
+          {notification.type === 'friend-request' && !notification.is_read && (
             <div className="flex gap-2 mt-3">
               <Button
                 size="sm"

@@ -8,8 +8,8 @@ interface ProfilePostsProps {
 }
 
 export function ProfilePosts({ posts }: ProfilePostsProps) {
-  const pinnedPosts = posts.filter((post) => post.isPinned).slice(0, 3);
-  const regularPosts = posts.filter((post) => !post.isPinned);
+  const pinnedPosts = posts.filter((post) => post.is_pinned).slice(0, 3);
+  const regularPosts = posts.filter((post) => !post.is_pinned);
 
   if (posts.length === 0) {
     return (

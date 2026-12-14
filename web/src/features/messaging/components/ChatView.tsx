@@ -1,8 +1,7 @@
 import { ChatHeader } from './ChatHeader';
 import { MessageBubble } from './MessageBubble';
 import { MessageInput } from './MessageInput';
-import { currentUser } from '@/lib/mockData';
-import { toast } from 'sonner';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import type { Conversation, Message } from '@/types';
 
 interface ChatViewProps {
@@ -13,14 +12,13 @@ interface ChatViewProps {
 }
 
 export function ChatView({ conversation, messages, onBack, onSendMessage }: ChatViewProps) {
-  const otherUser = conversation.participants.find((p) => p.id !== currentUser.id);
+  const { user } = useAuth();
+  const otherUser = conversation.participants.find((p) => p.id !== user?.id);
 
   if (!otherUser) return null;
 
-  const handleSend = (content: string) => {
-    onSendMessage(content);
-    toast.success('Message sent');
-  };
+  // Check if other participant is deactivated
+  const isOtherActive = (otherUser as { is_active?: boolean }).is_active !== false;
 
   return (
     <div className="flex flex-1 flex-col h-full">
@@ -33,7 +31,15 @@ export function ChatView({ conversation, messages, onBack, onSendMessage }: Chat
         ))}
       </div>
 
-      <MessageInput onSend={handleSend} />
+      {isOtherActive ? (
+        <MessageInput onSend={onSendMessage} />
+      ) : (
+        <div className="p-4 border-t bg-muted/50 text-center">
+          <p className="text-sm text-muted-foreground">
+            This account is no longer active. You can view the conversation history but cannot send new messages.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,30 +3,45 @@ from django.db import models
 
 
 class User(AbstractUser):
-    """Custom user model for Smash platform."""
+    """Custom user model for Smash platform — email is primary identity."""
 
-    email = models.EmailField(unique=True, blank=True, null=True)
-    cell_number = models.CharField(max_length=20, unique=True)
-    date_of_birth = models.DateField()
-    gender = models.CharField(max_length=20)
+    email = models.EmailField(unique=True)  # Required — primary login & recovery
+    cell_number = models.CharField(max_length=20, blank=True, default='')  # Optional profile field
+    date_of_birth = models.DateField(blank=True, null=True)
+    gender = models.CharField(max_length=20, blank=True, default='')
     bio = models.TextField(blank=True, default='')
     profile_image = models.ImageField(upload_to='profiles/', blank=True, null=True)
     location = models.CharField(max_length=255, blank=True, default='')
     education = models.CharField(max_length=255, blank=True, default='')
     workplace = models.CharField(max_length=255, blank=True, default='')
-    interests = models.JSONField(default=list, blank=True)  # e.g. ["Music", "Photography", "Travel"]
+    interests = models.JSONField(default=list, blank=True)
+
+    # Email verification
+    is_email_verified = models.BooleanField(default=False)
+    email_verification_token = models.CharField(max_length=64, blank=True, default='')
+
+    # Password reset
+    password_reset_token = models.CharField(max_length=64, blank=True, default='')
+    password_reset_expires = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    USERNAME_FIELD = 'cell_number'
-    REQUIRED_FIELDS = ['username', 'first_name', 'last_name', 'date_of_birth', 'gender']
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['username', 'first_name', 'last_name']
 
     class Meta:
         ordering = ['-created_at']
 
+    def save(self, *args, **kwargs):
+        if self.first_name:
+            self.first_name = self.first_name.strip().capitalize()
+        if self.last_name:
+            self.last_name = self.last_name.strip().capitalize()
+        super().save(*args, **kwargs)
+
     def __str__(self):
-        return f"{self.first_name} {self.last_name}"
+        return f"{self.first_name} {self.last_name} <{self.email}>"
 
 
 class UserSettings(models.Model):

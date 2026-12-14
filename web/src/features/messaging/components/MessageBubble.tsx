@@ -1,7 +1,7 @@
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { ImageWithFallback } from '@/components/common/ImageWithFallback';
 import { formatTimestamp } from '@/lib/utils';
-import { currentUser } from '@/lib/mockData';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import type { Message } from '@/types';
 
 interface MessageBubbleProps {
@@ -9,11 +9,12 @@ interface MessageBubbleProps {
 }
 
 export function MessageBubble({ message }: MessageBubbleProps) {
-  const isOwn = message.senderId === currentUser.id;
+  const { user } = useAuth();
+  const isOwn = message.sender.id === user?.id;
 
   return (
     <div className={`flex gap-2 ${isOwn ? 'flex-row-reverse' : 'flex-row'}`}>
-      {!isOwn && <UserAvatar size="sm" />}
+      {!isOwn && <UserAvatar user={message.sender} size="sm" />}
 
       <div className={`max-w-[70%] ${isOwn ? 'items-end' : 'items-start'} flex flex-col gap-1`}>
         {message.type === 'text' ? (
@@ -29,7 +30,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
         ) : message.type === 'image' ? (
           <div className="rounded-lg overflow-hidden">
             <ImageWithFallback
-              src={message.mediaUrl!}
+              src={message.media!}
               alt="Message image"
               className="max-w-full"
             />
@@ -47,7 +48,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
         )}
 
         <span className="text-xs text-muted-foreground px-2">
-          {formatTimestamp(message.timestamp)}
+          {formatTimestamp(message.created_at)}
         </span>
       </div>
     </div>

@@ -1,33 +1,53 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
 import { ProfileCard } from './ProfileCard';
 import { SmashPassButtons } from './SmashPassButtons';
 import { DiscoverFilters } from './DiscoverFilters';
 import { FindFriends } from './FindFriends';
-import { mockDiscoverProfiles } from '@/lib/mockData';
+import * as matchingService from '@/services/matching.service';
 import { toast } from 'sonner';
 import type { DiscoverProfile } from '@/types';
 
 export function DiscoverPage() {
-  const [discoverProfiles] = useState<DiscoverProfile[]>(mockDiscoverProfiles);
+  const [discoverProfiles, setDiscoverProfiles] = useState<DiscoverProfile[]>([]);
   const [currentProfileIndex, setCurrentProfileIndex] = useState(0);
   const [activeFilters, setActiveFilters] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    matchingService.getDiscoverProfiles()
+      .then((profiles) => {
+        setDiscoverProfiles(profiles);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
 
   const currentProfile = discoverProfiles[currentProfileIndex];
 
   const handleSmash = () => {
     if (!currentProfile) return;
     
-    toast.success(`You smashed ${currentProfile.user.name}!`, {
-      description: 'If they smash you back, you\'ll be a match!'
-    });
+    matchingService.smashProfile(currentProfile.id)
+      .then((res) => {
+        if (res.matched) {
+          toast.success(`It's a match with ${currentProfile.first_name}! 🎉`);
+        } else {
+          toast.success(`You smashed ${currentProfile.first_name}!`, {
+            description: "If they smash you back, you'll be a match!"
+          });
+        }
+      })
+      .catch(console.error);
     
     setCurrentProfileIndex((prev) => prev + 1);
   };
 
   const handlePass = () => {
     if (!currentProfile) return;
+    
+    matchingService.passProfile(currentProfile.id).catch(console.error);
     setCurrentProfileIndex((prev) => prev + 1);
   };
 
@@ -36,6 +56,10 @@ export function DiscoverPage() {
       prev.includes(filter) ? prev.filter((f) => f !== filter) : [...prev, filter]
     );
   };
+
+  if (loading) {
+    return <div className="p-8 text-center text-muted-foreground">Loading...</div>;
+  }
 
   return (
     <div className="min-h-screen">

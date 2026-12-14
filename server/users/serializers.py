@@ -15,9 +15,9 @@ class UserSerializer(serializers.ModelSerializer):
             'id', 'username', 'first_name', 'last_name', 'email',
             'cell_number', 'date_of_birth', 'gender', 'bio',
             'profile_image', 'location', 'education', 'workplace',
-            'interests', 'created_at',
+            'interests', 'is_email_verified', 'created_at',
         ]
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = ['id', 'created_at', 'is_email_verified']
 
 
 class UserSettingsSerializer(serializers.ModelSerializer):
@@ -44,18 +44,21 @@ class UserCreateSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
-        # Auto-generate username from cell_number if not provided
+        # Auto-generate username from email if not provided
         if not attrs.get('username'):
-            attrs['username'] = attrs['cell_number'].replace('+', '').replace(' ', '').replace('-', '')
+            attrs['username'] = attrs['email'].split('@')[0]
         return attrs
 
     def create(self, validated_data):
+        from .email import generate_token
         password = validated_data.pop('password')
         user = User(**validated_data)
         user.set_password(password)
+        user.is_active = True
+        user.is_email_verified = False
+        user.email_verification_token = generate_token()
         user.save()
 
-        # Generate tokens for immediate login after registration
         refresh = RefreshToken.for_user(user)
         self._tokens = {
             'access_token': str(refresh.access_token),
@@ -64,25 +67,22 @@ class UserCreateSerializer(serializers.ModelSerializer):
         return user
 
 
-class CustomTokenObtainPairSerializer(serializers.Serializer):
-    emailOrCell = serializers.CharField()
+class LoginSerializer(serializers.Serializer):
+    """Login with email + password."""
+    email = serializers.EmailField()
     password = serializers.CharField()
 
     def validate(self, attrs):
-        identifier = attrs['emailOrCell']
+        email = attrs['email'].lower().strip()
         password = attrs['password']
 
-        # Determine if identifier is email or phone number
-        if '@' in identifier:
-            user = User.objects.filter(email=identifier).first()
-        else:
-            user = User.objects.filter(cell_number=identifier).first()
+        user = User.objects.filter(email=email).first()
 
         if user is None or not user.check_password(password):
-            raise serializers.ValidationError('Invalid credentials.')
+            raise serializers.ValidationError('Invalid email or password.')
 
         if not user.is_active:
-            raise serializers.ValidationError('User account is disabled.')
+            raise serializers.ValidationError('This account has been deactivated.')
 
         refresh = RefreshToken.for_user(user)
 
@@ -91,3 +91,39 @@ class CustomTokenObtainPairSerializer(serializers.Serializer):
             'access_token': str(refresh.access_token),
             'refresh_token': str(refresh),
         }
+
+
+class ForgotPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+    def validate_email(self, value):
+        self._user = User.objects.filter(email=value.lower()).first()
+        # Don't reveal if email exists — always return success
+        return value.lower()
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    token = serializers.CharField()
+    new_password = serializers.CharField(min_length=8)
+
+    def validate_token(self, value):
+        from django.utils import timezone
+        user = User.objects.filter(
+            password_reset_token=value,
+            password_reset_expires__gt=timezone.now()
+        ).first()
+        if not user:
+            raise serializers.ValidationError('Invalid or expired reset token.')
+        self._user = user
+        return value
+
+
+class VerifyEmailSerializer(serializers.Serializer):
+    token = serializers.CharField()
+
+    def validate_token(self, value):
+        user = User.objects.filter(email_verification_token=value).first()
+        if not user:
+            raise serializers.ValidationError('Invalid verification token.')
+        self._user = user
+        return value

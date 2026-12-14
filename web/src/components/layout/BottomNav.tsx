@@ -1,7 +1,9 @@
+import { useState, useEffect } from 'react';
 import { Home, Compass, Bell, User, Settings } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import * as notificationsService from '@/services/notifications.service';
 import type { Page } from '@/types';
 
 const navItems: { id: Page; path: string; label: string; icon: typeof Home }[] = [
@@ -12,13 +14,24 @@ const navItems: { id: Page; path: string; label: string; icon: typeof Home }[] =
   { id: 'settings', path: '/settings', label: 'Settings', icon: Settings },
 ];
 
-interface BottomNavProps {
-  notificationCount?: number;
-}
-
-export function BottomNav({ notificationCount = 2 }: BottomNavProps) {
+export function BottomNav() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    notificationsService.getUnreadCount()
+      .then((res) => setUnreadCount(res.unread_count))
+      .catch(() => {});
+
+    const interval = setInterval(() => {
+      notificationsService.getUnreadCount()
+        .then((res) => setUnreadCount(res.unread_count))
+        .catch(() => {});
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, []);
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-card border-t border-border z-50 lg:hidden">
@@ -37,12 +50,12 @@ export function BottomNav({ notificationCount = 2 }: BottomNavProps) {
                 isActive ? 'text-primary' : 'text-muted-foreground'
               }`}
             >
-              {item.id === 'notifications' && notificationCount > 0 && (
+              {item.id === 'notifications' && unreadCount > 0 && (
                 <Badge
                   variant="destructive"
                   className="absolute top-1 right-1/4 h-4 w-4 flex items-center justify-center p-0 text-[10px]"
                 >
-                  {notificationCount > 9 ? '9+' : notificationCount}
+                  {unreadCount > 9 ? '9+' : unreadCount}
                 </Badge>
               )}
               <Icon className={`h-5 w-5 ${isActive ? 'fill-current' : ''}`} />

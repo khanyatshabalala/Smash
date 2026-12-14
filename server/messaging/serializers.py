@@ -10,7 +10,7 @@ class MessageUserSerializer(serializers.ModelSerializer):
     """Minimal user serializer for messaging."""
     class Meta:
         model = User
-        fields = ['id', 'username', 'first_name', 'last_name', 'profile_image']
+        fields = ['id', 'username', 'first_name', 'last_name', 'profile_image', 'is_active']
         read_only_fields = fields
 
 
@@ -60,7 +60,7 @@ class ConversationCreateSerializer(serializers.Serializer):
         if value == user.id:
             raise serializers.ValidationError("Cannot start a conversation with yourself.")
 
-        if not User.objects.filter(id=value).exists():
+        if not User.objects.filter(id=value, is_active=True).exists():
             raise serializers.ValidationError("User not found.")
 
         # Validate: only allow conversations between friends or matches

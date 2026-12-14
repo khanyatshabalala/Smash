@@ -6,9 +6,16 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { genderOptions } from '@/lib/mockData';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { calculateAge } from '@/lib/utils';
+
+const genderOptions = [
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+  { value: 'non-binary', label: 'Non-binary' },
+  { value: 'prefer-not-to-say', label: 'Prefer not to say' },
+  { value: 'other', label: 'Other' },
+];
 
 export function SignUpForm() {
   const [formData, setFormData] = useState({
@@ -63,10 +70,10 @@ export function SignUpForm() {
     if (validateForm()) {
       try {
         await register({
-          name: formData.name,
-          surname: formData.surname,
-          dateOfBirth: formData.dateOfBirth,
-          cellNumber: formData.cellNumber,
+          first_name: formData.name,
+          last_name: formData.surname,
+          date_of_birth: formData.dateOfBirth,
+          cell_number: formData.cellNumber,
           email: formData.email || undefined,
           gender: formData.gender,
           password: formData.password,

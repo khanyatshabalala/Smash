@@ -55,7 +55,7 @@ class SmashActionSerializer(serializers.Serializer):
         user = self.context['request'].user
         if value == user.id:
             raise serializers.ValidationError("You cannot smash/pass yourself.")
-        if not User.objects.filter(id=value).exists():
+        if not User.objects.filter(id=value, is_active=True).exists():
             raise serializers.ValidationError("User not found.")
         if SmashAction.objects.filter(from_user=user, to_user_id=value).exists():
             raise serializers.ValidationError("You have already actioned this user.")

@@ -32,7 +32,7 @@ class FriendRequestCreateSerializer(serializers.Serializer):
         if value == user.id:
             raise serializers.ValidationError("You cannot send a friend request to yourself.")
 
-        if not User.objects.filter(id=value).exists():
+        if not User.objects.filter(id=value, is_active=True).exists():
             raise serializers.ValidationError("User not found.")
 
         # Check if request already exists (in either direction)

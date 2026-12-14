@@ -1,7 +1,7 @@
 import { UserAvatar } from '@/components/common/UserAvatar';
 import { Badge } from '@/components/ui/badge';
 import { formatTimestamp } from '@/lib/utils';
-import { currentUser } from '@/lib/mockData';
+import { useAuth } from '@/features/auth/context/AuthContext';
 import type { Conversation } from '@/types';
 
 interface ConversationItemProps {
@@ -11,7 +11,8 @@ interface ConversationItemProps {
 }
 
 export function ConversationItem({ conversation, isSelected, onSelect }: ConversationItemProps) {
-  const otherUser = conversation.participants.find((p) => p.id !== currentUser.id);
+  const { user } = useAuth();
+  const otherUser = conversation.participants.find((p) => p.id !== user?.id);
   if (!otherUser) return null;
 
   return (
@@ -37,14 +38,14 @@ export function ConversationItem({ conversation, isSelected, onSelect }: Convers
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between">
             <h4 className="truncate">
-              {otherUser.name} {otherUser.surname}
+              {otherUser.first_name} {otherUser.last_name}
             </h4>
             <span className="text-xs text-muted-foreground">
-              {formatTimestamp(conversation.lastMessage.timestamp)}
+              {conversation.last_message && formatTimestamp(conversation.last_message.created_at)}
             </span>
           </div>
           <p className="text-sm text-muted-foreground truncate mt-1">
-            {conversation.lastMessage.content || 'Media message'}
+            {conversation.last_message?.content || 'Media message'}
           </p>
         </div>
       </div>

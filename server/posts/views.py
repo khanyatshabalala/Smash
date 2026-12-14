@@ -105,6 +105,7 @@ class CommentViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     http_method_names = ['get', 'post']
+    pagination_class = None  # Return all comments, not paginated
 
     def get_queryset(self):
         post_id = self.kwargs['post_id']
@@ -205,18 +206,14 @@ class ShareCommentAsPostView(APIView):
     def post(self, request, comment_id):
         comment = get_object_or_404(Comment, id=comment_id)
         caption = request.data.get('caption', '')
-
-        # Create a new post referencing the comment content
-        content = f"Shared a comment by {comment.user.first_name} {comment.user.last_name}:\n\n"
-        if comment.content:
-            content += f'"{comment.content}"'
+        privacy = request.data.get('privacy', 'friends')
 
         post = Post.objects.create(
             user=request.user,
             type='text',
-            content=content,
-            caption=caption,
-            privacy=request.data.get('privacy', 'friends'),
+            content=caption,  # Optional caption
+            privacy=privacy,
+            shared_comment=comment,  # Reference to the original comment
         )
 
         # Notify the comment author
@@ -261,7 +258,7 @@ class SuggestedUsersView(generics.ListAPIView):
 
         exclude_ids = friend_ids | flat_pending | {user.id}
 
-        suggested = User.objects.exclude(id__in=exclude_ids).order_by('?')[:10]
+        suggested = User.objects.exclude(id__in=exclude_ids).filter(is_active=True).order_by('?')[:10]
 
         from .serializers import PostUserSerializer
         serializer = PostUserSerializer(suggested, many=True)

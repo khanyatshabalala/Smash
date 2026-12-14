@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Send, Image, Video, Mic, Smile } from 'lucide-react';
+import { Send, Image, Video, Mic } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { EmojiPicker } from '@/components/common/EmojiPicker';
 
 interface MessageInputProps {
   onSend: (content: string) => void;
@@ -28,9 +29,7 @@ export function MessageInput({ onSend }: MessageInputProps) {
         <Button variant="ghost" size="icon">
           <Mic className="h-5 w-5" />
         </Button>
-        <Button variant="ghost" size="icon">
-          <Smile className="h-5 w-5" />
-        </Button>
+        <EmojiPicker onEmojiSelect={(emoji) => setMessageInput(prev => prev + emoji)} />
 
         <Input
           placeholder="Type a message..."

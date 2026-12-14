@@ -1,23 +1,40 @@
+import { useState, useEffect, useCallback } from 'react';
 import { PostComposer } from './PostComposer';
 import { PostCard } from './PostCard';
 import { SuggestedUsers } from './SuggestedUsers';
 import { Card, CardContent } from '@/components/ui/card';
-import { mockPosts, currentUser } from '@/lib/mockData';
+import { useAuth } from '@/features/auth/context/AuthContext';
+import * as postsService from '@/services/posts.service';
 
 export function FeedPage() {
-  const allPosts = [...mockPosts].sort(
-    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
-  );
+  const { user } = useAuth();
+  const [posts, setPosts] = useState<postsService.PostResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchPosts = useCallback(() => {
+    postsService.getPosts()
+      .then((res) => setPosts(res.results))
+      .catch(console.error)
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    fetchPosts();
+  }, [fetchPosts]);
+
+  if (loading) {
+    return <div className="p-8 text-center text-muted-foreground">Loading...</div>;
+  }
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden">
       <div className="p-4 space-y-6 w-full">
         {/* Post composer */}
-        <PostComposer />
+        <PostComposer onPostCreated={fetchPosts} />
 
         {/* Posts */}
         <div className="space-y-4 w-full">
-          {allPosts.length === 0 ? (
+          {posts.length === 0 ? (
             <Card>
               <CardContent className="p-12 text-center">
                 <div className="max-w-sm mx-auto space-y-4">
@@ -31,11 +48,11 @@ export function FeedPage() {
             </Card>
           ) : (
             <>
-              {allPosts.map((post) => (
+              {posts.map((post) => (
                 <PostCard
                   key={post.id}
                   post={post}
-                  isOwner={post.userId === currentUser.id}
+                  isOwner={post.user.id === Number(user?.id)}
                 />
               ))}
 
